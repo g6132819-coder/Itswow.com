@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>عرض النقاط</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #0a0a1a; overflow: hidden; font-family: 'Segoe UI', 'Arial', sans-serif; touch-action: none; }
+        #loading { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 10; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+        #loading .circle { width: 70px; height: 70px; border: 2px solid rgba(255, 100, 120, 0.15); border-top-color: #ff6b7a; border-radius: 50%; animation: spin 1.2s cubic-bezier(0.4, 0.0, 0.2, 1) infinite; box-shadow: 0 0 40px rgba(255, 100, 120, 0.08); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        #loading .percent { color: #f0e6e8; font-size: 28px; font-weight: 300; letter-spacing: 3px; animation: fadePulse 2s ease-in-out infinite; text-shadow: 0 0 60px rgba(255, 100, 120, 0.15); }
+        @keyframes fadePulse { 0%, 100% { opacity: 0.6; transform: scale(1); } 50% { opacity: 1; transform: scale(1.02); } }
+        #loading .sub { color: rgba(255, 200, 210, 0.9); font-size: 16px; font-weight: 300; letter-spacing: 1px; }
+        #loading .progress-bar { width: 120px; height: 2px; background: rgba(255, 255, 255, 0.05); border-radius: 10px; overflow: hidden; margin-top: 10px; }
+        #loading .progress-bar .fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ff6b7a, #ff8a9a); border-radius: 10px; transition: width 0.3s ease; box-shadow: 0 0 20px rgba(255, 100, 120, 0.2); }
+        #loading.hidden { opacity: 0; transition: opacity 0.8s ease; pointer-events: none; }
+        .petal { position: fixed; width: 14px; height: 14px; background: radial-gradient(circle at 30% 30%, #ffb6c1, #ff6b7a); border-radius: 50% 0 50% 50%; opacity: 0; pointer-events: none; animation: fall linear infinite; filter: blur(0.5px); z-index: 1; }
+        @keyframes fall { 0% { opacity: 0; transform: translateY(-10vh) rotate(0deg) scale(0.5); } 10% { opacity: 0.7; } 90% { opacity: 0.7; } 100% { opacity: 0; transform: translateY(130vh) rotate(720deg) scale(1); } }
+        #nameControls { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; gap: 12px; background: rgba(10, 10, 26, 0.6); backdrop-filter: blur(12px); padding: 12px 20px; border-radius: 60px; border: 1px solid rgba(255, 107, 122, 0.15); box-shadow: 0 0 40px rgba(0,0,0,0.5); opacity: 0; transition: opacity 0.8s ease; pointer-events: none; white-space: nowrap; }
+        #nameControls.active { opacity: 1; pointer-events: auto; }
+        #nameControls input { background: rgba(255,255,255,0.05); border: 1px solid rgba(255, 107, 122, 0.2); color: #f0e6e8; padding: 8px 16px; border-radius: 40px; font-size: 16px; font-family: 'Segoe UI', 'Arial', sans-serif; width: 140px; outline: none; transition: border 0.3s ease; }
+        #nameControls input:focus { border-color: #ff6b7a; }
+        #nameControls input::placeholder { color: rgba(255,255,255,0.3); }
+        #nameControls button { background: rgba(255, 107, 122, 0.15); border: 1px solid rgba(255, 107, 122, 0.3); color: #ff8a9a; padding: 8px 20px; border-radius: 40px; font-size: 15px; cursor: pointer; font-family: 'Segoe UI', 'Arial', sans-serif; transition: all 0.3s ease; letter-spacing: 1px; white-space: nowrap; }
+        #nameControls button:hover { background: rgba(255, 107, 122, 0.25); border-color: #ff6b7a; }
+        #endControls { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 40; display: none; flex-direction: row; align-items: center; gap: 12px; }
+        #endControls.visible { display: flex; }
+        .end-btn { background: rgba(255, 107, 122, 0.12); border: 1px solid rgba(255, 107, 122, 0.25); color: #ff8a9a; padding: 10px 24px; border-radius: 30px; font-size: 15px; cursor: pointer; backdrop-filter: blur(8px); letter-spacing: 1px; transition: all 0.3s ease; font-family: 'Segoe UI', 'Arial', sans-serif; white-space: nowrap; }
+        .end-btn:hover { background: rgba(255, 107, 122, 0.25); border-color: #ff6b7a; box-shadow: 0 0 20px rgba(255, 107, 122, 0.2); }
+        #replayBtn, #fullscreenBtn { background: rgba(255, 107, 122, 0.2); border-color: rgba(255, 107, 122, 0.4); }
+        @media (max-width: 600px) { #nameControls { top: 15px; padding: 8px 12px; gap: 8px; } #nameControls input { width: 100px; font-size: 14px; padding: 6px 12px; } #nameControls button { font-size: 13px; padding: 6px 14px; } .end-btn { padding: 8px 18px; font-size: 14px; } #endControls { bottom: 30px; gap: 10px; } }
+    </style>
+</head>
+<body>
+
+    <div id="loading">
+        <div class="circle"></div>
+        <div class="percent">0%</div>
+        <div class="sub">🌸 باخذ شوي من وقتِك يا حلوه</div>
+        <div class="progress-bar"><div class="fill" id="progressFill"></div></div>
+    </div>
+
+    <div id="nameControls">
+        <input type="text" id="nameInput" placeholder="اكتب اسمًا..." value="هايدي">
+        <button id="updateNameBtn">♥ تحديث</button>
+    </div>
+
+    <div id="endControls">
+        <button id="replayBtn" class="end-btn">♥︎ أعد المشاهدة</button>
+        <button id="fullscreenBtn" class="end-btn">♥︎ ملء الشاشة</button>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <script>
+        // =============== بتلات الورد المتساقطة ===============
+        function createPetals() {
+            const container = document.body;
+            const petalCount = 35;
+            const colors = ['#ff6b7a', '#ff8a9a', '#ffb6c1', '#ff4d6d', '#ff9aa2', '#ff758f', '#ff99aa', '#ff7b89'];
+            for (let i = 0; i < petalCount; i++) {
+                const petal = document.createElement('div');
+                petal.className = 'petal';
+                const size = 10 + Math.random() * 19;
+                petal.style.width = size + 'px';
+                petal.style.height = size + 'px';
+                petal.style.left = (5 + Math.random() * 90) + '%';
+                petal.style.top = (-10 + Math.random() * 15) + 'vh';
+                petal.style.animationDuration = (18 + Math.random() * 35) + 's';
+                petal.style.animationDelay = (Math.random() * 30) + 's';
+                petal.style.transform = `rotate(${Math.random() * 360}deg)`;
+                const c = colors[Math.floor(Math.random() * colors.length)];
+                petal.style.background = `radial-gradient(circle at 30% 30%, ${c}, ${c})`;
+                container.appendChild(petal);
+            }
+        }
+        createPetals();
+
+        // =============== دوال Three.js الأساسية ===============
+        function isInsideHeart(px, py, scale, offsetY) {
+            const x = px / scale, y = (py - offsetY) / scale;
+            let inside = false;
+            const step = 0.003;
+            for (let t = 0; t < Math.PI * 2; t += step) {
+                const t2 = t + step;
+                const x1 = 16 * Math.pow(Math.sin(t), 3), y1 = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+                const x2 = 16 * Math.pow(Math.sin(t2), 3), y2 = 13 * Math.cos(t2) - 5 * Math.cos(2*t2) - 2 * Math.cos(3*t2) - Math.cos(4*t2);
+                if ((y1 > y) !== (y2 > y) && x < (x2 - x1) * (y - y1) / (y2 - y1) + x1) inside = !inside;
+            }
+            return inside;
+        }
+
+        function extractTextPoints(text, fontSize, offsetYVal, scaleVal, stepVal) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 2048; canvas.height = 512;
+            ctx.fillStyle = 'white';
+            ctx.font = `bold ${fontSize}px "Arial", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const pixels = [];
+            const step = stepVal || 4;
+            for (let y = 0; y < canvas.height; y += step) {
+                for (let x = 0; x < canvas.width; x += step) {
+                    const index = (y * canvas.width + x) * 4;
+                    if (imageData.data[index + 3] > 100) {
+                        const px = (x - canvas.width / 2) * scaleVal;
+                        const py = -(y - canvas.height / 2) * scaleVal + offsetYVal;
+                        pixels.push({ x: px, y: py });
+                    }
+                }
+            }
+            return pixels;
+        }
+
+        function getFontSize(name) {
+            const len = name.length;
+            if (len <= 4) return 180;
+            if (len <= 6) return 170;
+            if (len <= 8) return 140;
+            if (len <= 10) return 125;
+            if (len <= 12) return 115;
+            return 100;
+        }
+
+        function getScaleVal(name) {
+            const len = name.length;
+            if (len <= 4) return 0.35;
+            if (len <= 6) return 0.33;
+            if (len <= 8) return 0.28;
+            if (len <= 10) return 0.25;
+            if (len <= 12) return 0.22;
+            return 0.19;
+        }
+
+        function combineTextPixels(lovePixels, namePixels, offsetX) {
+            const combined = [
+                ...namePixels.map(p => ({ x: p.x - offsetX, y: p.y })),
+                ...lovePixels.map(p => ({ x: p.x + offsetX, y: p.y }))
+            ];
+            let minX = Infinity, maxX = -Infinity;
+            for (let p of combined) {
+                if (p.x < minX) minX = p.x;
+                if (p.x > maxX) maxX = p.x;
+            }
+            const centerX = (minX + maxX) / 2;
+            const shiftX = -centerX;
+            return combined.map(p => ({ x: p.x + shiftX, y: p.y }));
+        }
+
+        // =============== إعدادات النقاط الأساسية ===============
+        const baseScale = 8.0, offsetY = -12;
+        let screenWidth = window.innerWidth, screenHeight = window.innerHeight;
+        const pageRadius = Math.sqrt(screenWidth*screenWidth + screenHeight*screenHeight) / 2;
+        const maxDistance = pageRadius * 2.0;
+
+        const text1Pixels = extractTextPoints('بقولك شيء', 160, offsetY, 0.35);
+        const text2Pixels = extractTextPoints('...اااااااااا', 180, offsetY, 0.35);
+        const text4Pixels = extractTextPoints('اموت فيك', 180, offsetY, 0.35);
+        const text5Pixels = extractTextPoints('احبككككك', 180, offsetY, 0.35);
+        
+        let currentName = 'هايدي';
+        let fontSize = getFontSize(currentName);
+        let lovePixels = extractTextPoints('احبك', fontSize, offsetY, getScaleVal(currentName));
+        let namePixels = extractTextPoints(currentName, fontSize, offsetY, getScaleVal(currentName));
+        let offsetX = 70;
+        let text3Pixels = combineTextPixels(lovePixels, namePixels, offsetX);
+        let textHeidiPixels = extractTextPoints(currentName, 100, offsetY - 5, 0.25, 3);
+
+        const basePath = [];
+        for (let i = 0; i < 2000; i++) {
+            const t = (i / 2000) * Math.PI * 2;
+            const x = 16 * Math.pow(Math.sin(t), 3) * baseScale;
+            const y = (13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t)) * baseScale + offsetY;
+            basePath.push({ x, y, t });
+        }
+
+        const heartPositions = [];
+        const targetHeartPoints = 120000;
+        const zones = [
+            { min: 0.3, max: maxDistance * 0.02, pct: 0.35 },
+            { min: maxDistance * 0.02, max: maxDistance * 0.06, pct: 0.28 },
+            { min: maxDistance * 0.06, max: maxDistance * 0.14, pct: 0.20 },
+            { min: maxDistance * 0.14, max: maxDistance * 0.35, pct: 0.12 },
+            { min: maxDistance * 0.35, max: maxDistance, pct: 0.05 }
+        ];
+
+        function generateBatch(batchSize) {
+            const target = Math.min(heartPositions.length + batchSize, targetHeartPoints);
+            while (heartPositions.length < target) {
+                const z = Math.floor(Math.random() * zones.length);
+                const zone = zones[z];
+                const point = basePath[Math.floor(Math.random() * basePath.length)];
+                const distance = zone.min + Math.random() * (zone.max - zone.min);
+                const randAngle = Math.random() * Math.PI * 2;
+                const px = point.x + Math.cos(randAngle) * distance;
+                const py = point.y + Math.sin(randAngle) * distance;
+                const pz = (Math.random() - 0.5) * 100;
+                if (!isInsideHeart(px, py, baseScale, offsetY)) heartPositions.push(new THREE.Vector3(px, py, pz));
+            }
+        }
+
+        function createTargets(pixels, count) {
+            const targets = [];
+            for (let i = 0; i < count; i++) {
+                const tp = pixels[i % pixels.length];
+                targets.push({ x: tp.x + (Math.random()-0.5)*3, y: tp.y + (Math.random()-0.5)*3, z: (Math.random()-0.5)*8 });
+            }
+            return targets;
+        }
+
+        function updateCombinedText() {
+            fontSize = getFontSize(currentName);
+            const scaleVal = getScaleVal(currentName);
+            lovePixels = extractTextPoints('احبك', fontSize, offsetY, scaleVal);
+            namePixels = extractTextPoints(currentName, fontSize, offsetY, scaleVal);
+            offsetX = 70;
+            text3Pixels = combineTextPixels(lovePixels, namePixels, offsetX);
+            textHeidiPixels = extractTextPoints(currentName, 100, offsetY - 5, 0.25, 3);
+        }
+
+        let currentAnimation = null, animationFrameId = null;
+        const BATCH = 8000;
+        const loadingDiv = document.getElementById('loading');
+        const percentEl = loadingDiv.querySelector('.percent');
+        const progressFill = document.getElementById('progressFill');
+        const nameControls = document.getElementById('nameControls');
+        const nameInput = document.getElementById('nameInput');
+        const updateNameBtn = document.getElementById('updateNameBtn');
+        const endControls = document.getElementById('endControls');
+        const replayBtn = document.getElementById('replayBtn');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+        function cleanupAnimation() {
+            if (animationFrameId) { cancelAnimationFrame(animationFrameId); animationFrameId = null; }
+            if (currentAnimation) {
+                try {
+                    if (currentAnimation.renderer && currentAnimation.renderer.domElement) document.body.removeChild(currentAnimation.renderer.domElement);
+                    if (currentAnimation.renderer) currentAnimation.renderer.dispose();
+                    if (currentAnimation.geometry) currentAnimation.geometry.dispose();
+                    if (currentAnimation.material) currentAnimation.material.dispose();
+                } catch(e) {}
+                currentAnimation = null;
+            }
+            endControls.classList.remove('visible');
+        }
+
+        function isFullscreenActive() {
+            return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+        }
+        function enterFullscreen() {
+            const elem = document.documentElement;
+            if (elem.requestFullscreen) elem.requestFullscreen().catch(e=>console.log(e));
+            else if (elem.webkitRequestFullscreen) elem.webkitRequestFullscreen();
+            else if (elem.msRequestFullscreen) elem.msRequestFullscreen();
+        }
+
+        function startAnimation(namePixelsCombined, heidiPixels) {
+            const wasFullscreen = isFullscreenActive();
+            cleanupAnimation();
+            screenWidth = window.innerWidth; screenHeight = window.innerHeight;
+
+            const totalPoints = heartPositions.length;
+            const heidiCount = Math.floor(totalPoints * 0.15);
+            const heartOnlyCount = totalPoints - heidiCount;
+            const heartOnlyPositions = heartPositions.slice(0, heartOnlyCount).map(p=>({x:p.x,y:p.y,z:p.z}));
+            const heidiPositions = createTargets(heidiPixels, heidiCount);
+            const heartWithHeidi = [...heartOnlyPositions, ...heidiPositions];
+
+            const target1 = createTargets(text1Pixels, totalPoints);
+            const target2 = createTargets(text2Pixels, totalPoints);
+            const target3 = createTargets(namePixelsCombined, totalPoints);
+            const target4 = heartWithHeidi;
+            const target5 = createTargets(text4Pixels, totalPoints);
+            const target6 = createTargets(text5Pixels, totalPoints);
+
+            const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0a0a1a);
+            const aspect = screenWidth / screenHeight;
+            const camera = new THREE.PerspectiveCamera(45, aspect, 1, 2500);
+            const distZ = Math.max(700, Math.min(1000, screenWidth / 1.2));
+            camera.position.set(0, offsetY, distZ); camera.lookAt(0, offsetY, 0);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(screenWidth, screenHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setClearColor(0x0a0a1a, 1);
+            document.body.appendChild(renderer.domElement);
+
+            const material = new THREE.ShaderMaterial({
+                uniforms: { 
+                    uColor: { value: new THREE.Color('#ff4d6d') },
+                    uTime: { value: 0 }
+                },
+                vertexShader: `
+                    attribute float size;
+                    varying float vAlpha;
+                    varying float vGlow;
+                    uniform float uTime;
+                    void main() {
+                        vec3 pos = position;
+                        float wave1 = sin(pos.x * 0.015 + pos.y * 0.01 + uTime * 1.2) * 0.8;
+                        float wave2 = cos(pos.y * 0.02 + pos.z * 0.01 + uTime * 1.5) * 0.6;
+                        float wave3 = sin(pos.x * 0.01 + pos.z * 0.015 + uTime * 1.0) * 0.5;
+                        pos.y += wave1 + wave2 * 0.4;
+                        pos.x += wave3 * 0.3;
+                        pos.z += (wave1 + wave2) * 0.3;
+                        float sizeWave = 0.6 + 0.4 * sin(pos.x * 0.02 + pos.y * 0.02 + uTime * 2.0);
+                        float finalSize = size * sizeWave;
+                        vAlpha = 0.6 + 0.4 * sin(pos.x * 0.015 + pos.y * 0.015 + uTime * 1.6);
+                        float hash = fract(sin(dot(position.xy, vec2(12.9898,78.233))) * 43758.5453);
+                        float glowMultiplier = hash < 0.8 ? 2.5 : 1.0;
+                        vGlow = glowMultiplier * (0.7 + 0.3 * sin(uTime * 3.0 + position.x * 0.03 + position.y * 0.03));
+                        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                        gl_PointSize = finalSize * (150.0 / -mvPosition.z);
+                        gl_Position = projectionMatrix * mvPosition;
+                    }
+                `,
+                fragmentShader: `
+                    varying float vAlpha;
+                    varying float vGlow;
+                    uniform vec3 uColor;
+                    void main() {
+                        vec2 p = (gl_PointCoord - 0.5) * 2.0;
+                        float heart = pow(p.x*p.x + p.y*p.y - 0.85, 3.0) - p.x*p.x * p.y*p.y*p.y * 1.2;
+                        if (heart > 0.0) discard;
+                        float dist = length(p);
+                        float glow = exp(-dist * 2.0) * 0.9 + exp(-dist * 5.0) * 0.5;
+                        float core = exp(-dist * 10.0) * 0.4;
+                        vec3 color = uColor;
+                        float innerGlow = exp(-dist * 8.0) * 0.3;
+                        color += vec3(1.0, 0.9, 0.7) * innerGlow;
+                        gl_FragColor = vec4(color, (glow + core) * vAlpha * 0.9 * vGlow);
+                    }
+                `,
+                blending: THREE.AdditiveBlending, depthWrite: false, transparent: true
+            });
+
+            const positionsArray = new Float32Array(totalPoints * 3);
+            const outerPositions = [];
+            const radiusOuter = Math.max(screenWidth, screenHeight) * 1.5;
+            for (let i = 0; i < totalPoints; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = radiusOuter + Math.random() * 500;
+                outerPositions.push({ x: Math.cos(angle)*dist, y: offsetY+Math.sin(angle)*dist*0.7, z: (Math.random()-0.5)*300 });
+                positionsArray[i*3] = outerPositions[i].x; positionsArray[i*3+1] = outerPositions[i].y; positionsArray[i*3+2] = outerPositions[i].z;
+            }
+            const sizes = new Float32Array(totalPoints).fill(1.0);
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positionsArray, 3));
+            geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+            const points = new THREE.Points(geometry, material);
+            scene.add(points);
+
+            currentAnimation = { scene, camera, renderer, geometry, material, points, target1, target2, target3, target4, target5, target6, outerPositions, totalPoints, offsetY, distZ };
+            nameControls.classList.remove('active');
+            endControls.classList.remove('visible');
+
+            const clock = new THREE.Clock();
+            const S1_END=7, S1_WAIT=10, S2_END=16, S2_WAIT=19, S3_END=25, S3_WAIT=28, S4_END=34, S4_WAIT=39, S5_END=45, S5_WAIT=50, S6_END=56, S7_END=61, S8_END=64;
+            const MAX_SHAKE=60, MAX_DRIFT=50;
+
+            function easeInOutCubic(t) { return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2; }
+            function arcInterpolation(prev, curr, t) {
+                const mx=(prev.x+curr.x)/2, my=(prev.y+curr.y)/2, dx=curr.x-prev.x, dy=curr.y-prev.y;
+                const dist=Math.sqrt(dx*dx+dy*dy)||1, perpX=-dy/dist, perpY=dx/dist;
+                const cx=mx+perpX*dist*0.3, cy=my+perpY*dist*0.3;
+                return { x:(1-t)*(1-t)*prev.x+2*(1-t)*t*cx+t*t*curr.x, y:(1-t)*(1-t)*prev.y+2*(1-t)*t*cy+t*t*curr.y, z:prev.z+(curr.z-prev.z)*t };
+            }
+
+            let explodeData=null, shakeAngle=Math.random()*Math.PI*2, lastShakeChange=0, shakeChangeInterval=0.05;
+            let localAnimationEnded=false, driftAngle=Math.random()*Math.PI*2, driftDistance=0, driftChangeTime=0;
+
+            function animate() {
+                if(localAnimationEnded) return;
+                animationFrameId = requestAnimationFrame(animate);
+                const time = clock.getElapsedTime();
+                material.uniforms.uTime.value = time;
+                const arr = geometry.attributes.position.array;
+
+                // ===== مرحلة الانفجار والتطاير خارج الشاشة =====
+                if (time > S8_END && time <= S8_END + 3.5) {
+                    const progress = Math.min((time - S8_END) / 3, 1);
+                    for (let i = 0; i < totalPoints; i++) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const elevation = (Math.random() - 0.5) * Math.PI;
+                        const radius = 200 + progress * 4000 + Math.random() * 800;
+                        arr[i*3] = Math.cos(angle) * Math.cos(elevation) * radius;
+                        arr[i*3+1] = Math.sin(elevation) * radius * 0.6 + offsetY + progress * 300;
+                        arr[i*3+2] = Math.sin(angle) * Math.cos(elevation) * radius * 0.4;
+                    }
+                    geometry.attributes.position.needsUpdate = true;
+                    renderer.render(scene, camera);
+                    
+                    if (progress >= 1) {
+                        // إزالة النقاط وإظهار أزرار النهاية فقط
+                        scene.remove(points);
+                        endControls.classList.add('visible');
+                        // تغيير لون الخلفية
+                        gsap.to(scene.background, {
+                            r: 0.02,
+                            g: 0.01,
+                            b: 0.08,
+                            duration: 2,
+                            ease: "power2.inOut"
+                        });
+                        // منع أي تحديث إضافي للنقاط
+                        localAnimationEnded = true;
+                    }
+                    return;
+                }
+
+                // ===== المراحل العادية (النصوص والقلب) =====
+                if (time > S8_END + 3.5) {
+                    // إذا وصلنا إلى هنا ولم ينتهِ العرض بعد، ننهيه
+                    if (!localAnimationEnded) {
+                        localAnimationEnded = true;
+                        endControls.classList.add('visible');
+                        scene.remove(points);
+                        gsap.to(scene.background, {
+                            r: 0.02,
+                            g: 0.01,
+                            b: 0.08,
+                            duration: 2,
+                            ease: "power2.inOut"
+                        });
+                    }
+                    renderer.render(scene, camera);
+                    return;
+                }
+
+                let cur,prev,ss,se,shake=false;
+                if(time<=S1_END){cur=target1;prev=outerPositions;ss=0;se=S1_END;}
+                else if(time<=S1_WAIT){cur=target1;prev=target1;ss=S1_END;se=S1_END;}
+                else if(time<=S2_END){cur=target2;prev=target1;ss=S1_WAIT;se=S2_END;}
+                else if(time<=S2_WAIT){cur=target2;prev=target2;ss=S2_END;se=S2_END;}
+                else if(time<=S3_END){cur=target3;prev=target2;ss=S2_WAIT;se=S3_END;}
+                else if(time<=S3_WAIT){cur=target3;prev=target3;ss=S3_END;se=S3_END;}
+                else if(time<=S4_END){cur=target4;prev=target3;ss=S3_WAIT;se=S4_END;}
+                else if(time<=S4_WAIT){cur=target4;prev=target4;ss=S4_END;se=S4_END;}
+                else if(time<=S5_END){cur=target5;prev=target4;ss=S4_WAIT;se=S5_END;}
+                else if(time<=S5_WAIT){cur=target5;prev=target5;ss=S5_END;se=S5_END;}
+                else if(time<=S6_END){cur=target6;prev=target5;ss=S5_WAIT;se=S6_END;}
+                else if(time<=S7_END){cur=target6;prev=target6;ss=S6_END;se=S7_END;shake=true;}
+                else if(time<=S8_END){
+                    if(!explodeData){explodeData=[];for(let i=0;i<totalPoints;i++){const tp=target6[i%target6.length];const a=Math.random()*Math.PI*2,s=300+Math.random()*700;explodeData.push({sx:tp.x,sy:tp.y,sz:tp.z,dx:Math.cos(a)*s,dy:Math.sin(a)*0.7*s+300,dz:(Math.random()-0.5)*2*s});}}
+                    const ep=Math.min(1,(time-S7_END)/(S8_END-S7_END));
+                    for(let i=0;i<totalPoints;i++){const ed=explodeData[i];arr[i*3]=ed.sx+ed.dx*ep;arr[i*3+1]=ed.sy+ed.dy*ep;arr[i*3+2]=ed.sz+ed.dz*ep;}
+                    geometry.attributes.position.needsUpdate=true;renderer.render(scene,camera);return;
+                }
+
+                let progress = (se>ss)?Math.max(0,Math.min(1,(time-ss)/(se-ss))):1; progress=easeInOutCubic(progress);
+                let shakeX=0,shakeY=0;
+                if(shake){
+                    const st=time-S6_END,hs=Math.floor(st*2);let distance=Math.min(15.0+hs*5.0,MAX_SHAKE);
+                    if(time-lastShakeChange>shakeChangeInterval){shakeAngle=Math.random()*Math.PI*2;lastShakeChange=time;}
+                    shakeX=Math.cos(shakeAngle)*distance;shakeY=Math.sin(shakeAngle)*distance;
+                    if(time-driftChangeTime>0.3){driftAngle=Math.random()*Math.PI*2;driftChangeTime=time;}
+                    driftDistance=Math.min(driftDistance+1.5,MAX_DRIFT);
+                    shakeX+=Math.cos(driftAngle)*driftDistance;shakeY+=Math.sin(driftAngle)*driftDistance;
+                }else{lastShakeChange=time;driftDistance=0;driftChangeTime=time;}
+                for(let i=0;i<totalPoints;i++){const p=prev[i%prev.length],c=cur[i%cur.length];const ap=arcInterpolation(p,c,progress);arr[i*3]=ap.x+shakeX;arr[i*3+1]=ap.y+shakeY;arr[i*3+2]=ap.z;}
+                geometry.attributes.position.needsUpdate=true;renderer.render(scene,camera);
+            }
+            animationFrameId = requestAnimationFrame(animate);
+            window.addEventListener('resize',()=>{screenWidth=window.innerWidth;screenHeight=window.innerHeight;camera.aspect=screenWidth/screenHeight;camera.updateProjectionMatrix();renderer.setSize(screenWidth,screenHeight);});
+            if(wasFullscreen) setTimeout(()=>enterFullscreen(),400);
+        }
+
+        replayBtn.addEventListener('click', ()=> startAnimation(text3Pixels, textHeidiPixels));
+        fullscreenBtn.addEventListener('click', ()=> enterFullscreen());
+        updateNameBtn.addEventListener('click', function(){
+            const newName = nameInput.value.trim();
+            if(!newName) { alert('الرجاء إدخال اسم صحيح'); return; }
+            if(newName === currentName) return;
+            currentName = newName;
+            updateCombinedText();
+            startAnimation(text3Pixels, textHeidiPixels);
+        });
+        nameInput.addEventListener('keypress', function(e){ if(e.key==='Enter') updateNameBtn.click(); });
+
+        function processBatch() {
+            if (heartPositions.length >= targetHeartPoints) {
+                loadingDiv.classList.add('hidden');
+                setTimeout(()=>{ 
+                    loadingDiv.style.display = 'none'; 
+                    startAnimation(text3Pixels, textHeidiPixels); 
+                }, 800);
+                return;
+            }
+            const progress = Math.floor((heartPositions.length / targetHeartPoints) * 100);
+            percentEl.textContent = progress + '%';
+            progressFill.style.width = progress + '%';
+            generateBatch(BATCH);
+            setTimeout(processBatch, 20);
+        }
+        processBatch();
+    </script>
+</body>
+</html>
